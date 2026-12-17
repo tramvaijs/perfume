@@ -276,6 +276,7 @@ describe('reportPerf', () => {
         'networkInformation',
         'documentTiming',
         'resourceTiming',
+        'resourceCacheUsage',
       ];
       const delayedMetrics = ['TTFB', 'FCP', 'TBT'];
       const defaultData = {
@@ -335,6 +336,7 @@ describe('reportPerf', () => {
         'networkInformation',
         'documentTiming',
         'resourceTiming',
+        'resourceCacheUsage',
       ];
 
       pageLoadMetrics.forEach((metricName) => {
@@ -346,7 +348,7 @@ describe('reportPerf', () => {
       );
       expect(spy).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          metricName: 'resourceTiming',
+          metricName: 'resourceCacheUsage',
           navigationType: 'navigate',
         }),
       );

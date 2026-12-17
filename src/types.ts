@@ -247,6 +247,25 @@ export type IPerfumeResourceTiming = {
   [type in IPerfumeResourceTimingType]: IPerfumeResourceTimingStat;
 };
 
+export interface IPerfumeResourceCacheUsageStat {
+  // number of the resources with a known size, the cached ones included
+  count: number;
+  // number of the resources served from cache, without a network request
+  cachedCount: number;
+  // size of the resources with a known size, as transferred, compressed
+  size: number;
+  // size of the resources served from cache: that much was not downloaded
+  cachedSize: number;
+}
+
+/**
+ * Cache usage by the resources of the page, grouped by the resource type
+ * like the Resource Timing
+ */
+export type IPerfumeResourceCacheUsage = {
+  [type in IPerfumeResourceTimingType]: IPerfumeResourceCacheUsageStat;
+};
+
 export type EffectiveConnectionType = '2g' | '3g' | '4g' | 'slow-2g' | 'lte';
 
 export interface IPerfumeNetworkInformation {
@@ -273,7 +292,8 @@ export type IPerfumeData =
   | IPerfumeNavigationTiming
   | IPerfumeNetworkInformation
   | IPerfumeDocumentTiming
-  | IPerfumeResourceTiming;
+  | IPerfumeResourceTiming
+  | IPerfumeResourceCacheUsage;
 
 export type IVitalsScore = WebVitalsMetric['rating'] | null;
 

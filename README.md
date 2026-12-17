@@ -37,6 +37,7 @@ Perfume is a tiny, web performance monitoring library that reports field data ba
 - [Document Timing](#document-timing)
 - Navigator Interface
 - [Resource Timing](#resource-timing)
+- [Resource Cache Usage](#resource-timing)
 - [Element Timing](#element-timing)
 - Service Worker Status
 - StorageManager interface
@@ -126,6 +127,7 @@ initPerfume({
         break;
       case 'documentTiming':
       case 'resourceTiming':
+      case 'resourceCacheUsage':
         myAnalyticsTool.track(metricName, data);
         break;
       case 'TTFB':
@@ -279,7 +281,7 @@ history.listen(() => {
 
 Resource Timing collects performance metrics for document-dependent resources. Stuff like style sheets, scripts, images, et cetera.
 
-Enabled with the `resourceTiming` option, Perfume watches the resources of the page and reports two things about them.
+Set `resourceTiming: true` to collect `dataConsumption` and report both `resourceTiming` and `resourceCacheUsage` from the same set of resources at page load.
 
 `dataConsumption` groups the downloaded data by initiator type. It is reported ten seconds after FCP, independently of TBT and Long Tasks API support. Reporting is skipped if the page was hidden during that time.
 
@@ -288,12 +290,12 @@ initPerfume({
   resourceTiming: true,
   analyticsTracker: ({ metricName, data }) => {
     myAnalyticsTool.track(metricName, data);
-  })
+  }
 });
 // Perfume.js: dataConsumption { "css": 185.95, "fetch": 0, "img": 377.93, ... , "script": 8344.95 }
 ```
 
-`resourceTiming` is reported once the page is loaded, like [Document Timing](#document-timing), and tells how many resources of each type were loaded and how much they weigh. The document itself is counted as `html`, the rest are grouped by their file extension into `css`, `js`, `img` and `font`; resources of other types are not counted. Each type reports its `count`, the `transferSize` transferred over the network and the compressed `encodedBodySize`. Both sizes are 0 for the resources served from cache or cross-origin without the `Timing-Allow-Origin` header.
+`resourceTiming` is reported once the page is loaded, like [Document Timing](#document-timing), and tells how many resources of each type were loaded and how much they weigh. The document itself is counted as `html`, the rest are grouped by their file extension (ignoring query strings and fragments) into `css`, `js`, `img` and `font`; resources of other types are not counted. Each type reports its `count`, the `transferSize` transferred over the network and the compressed `encodedBodySize`. `transferSize` is 0 for the resources served from cache; both sizes are 0 for cross-origin resources without the `Timing-Allow-Origin` header.
 
 ```javascript
 initPerfume({
@@ -301,6 +303,20 @@ initPerfume({
   analyticsTracker: ({ metricName, data }) => {
     if (metricName === 'resourceTiming') {
       // { html: { count: 1, transferSize: 1899, encodedBodySize: 1899 }, css: { count: 3, transferSize: 4100, encodedBodySize: 2600 }, ... }
+      myAnalyticsTool.track(metricName, data);
+    }
+  }
+});
+```
+
+`resourceCacheUsage` is reported together with `resourceTiming` and tells how much the resources of the page rely on the cache. A resource is served from cache when nothing was transferred over the network to get it, for example from the browser cache; a resource revalidated with the server is not, as it still takes a network request. Like `resourceTiming`, each type reports its `count` and compressed `size`, for the resources with a known size only, and the `cachedCount` and `cachedSize` of the ones served from cache: `cachedCount / count` and `cachedSize / size` are the shares the cache served, by number and by weight. Resources with an unknown size, like cross-origin ones without the `Timing-Allow-Origin` header, are left out, as a cached one can't be told from a downloaded one.
+
+```javascript
+initPerfume({
+  resourceTiming: true,
+  analyticsTracker: ({ metricName, data }) => {
+    if (metricName === 'resourceCacheUsage') {
+      // { html: { count: 1, cachedCount: 0, size: 1899, cachedSize: 0 }, css: { count: 3, cachedCount: 2, size: 2600, cachedSize: 2000 }, ... }
       myAnalyticsTool.track(metricName, data);
     }
   }

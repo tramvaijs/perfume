@@ -4,7 +4,7 @@ import { rt } from './metrics';
 import { isPerformanceSupported } from './isSupported';
 import {
   IPerformanceEntry,
-  IPerfumeResourceTiming,
+  IPerfumeResourceCacheUsageStat,
   IPerfumeResourceTimingStat,
   IPerfumeResourceTimingType,
 } from './types';
@@ -20,67 +20,74 @@ export const initResourceTiming = (performanceEntries: IPerformanceEntry[]) => {
   });
 };
 
-const testString = (pattern: RegExp) => (text: string) => pattern.test(text);
-const isJs = testString(/\.js$/);
-const isCSS = testString(/\.css$/);
-const isImg = testString(/\.(?:svg|png|jpeg|webp|jpg)$/);
-const isFont = testString(/\.(?:woff|eot|woff2|ttf)/);
-
 const getResourceType = (
   name: string,
 ): IPerfumeResourceTimingType | undefined => {
-  switch (true) {
-    case isCSS(name):
-      return 'css';
-    case isJs(name):
-      return 'js';
-    case isImg(name):
+  const path = name.split(/[?#]/, 1)[0];
+  const extension = /\.([a-z0-9]+)$/i.exec(path)?.[1].toLowerCase();
+  switch (extension) {
+    case 'css':
+    case 'js':
+      return extension;
+    case 'svg':
+    case 'png':
+    case 'jpeg':
+    case 'webp':
+    case 'jpg':
       return 'img';
-    case isFont(name):
+    case 'woff':
+    case 'woff2':
+    case 'eot':
+    case 'ttf':
       return 'font';
-    default:
-      return undefined;
   }
 };
 
-const createStat = (): IPerfumeResourceTimingStat => ({
-  count: 0,
-  transferSize: 0,
-  encodedBodySize: 0,
+/**
+ * Creates the stats of every resource type with the given factory
+ */
+const createStats = <T>(
+  create: () => T,
+): { [type in IPerfumeResourceTimingType]: T } => ({
+  html: create(),
+  css: create(),
+  js: create(),
+  img: create(),
+  font: create(),
 });
 
+const hasValidSizes = (sizes: {
+  transferSize: number;
+  encodedBodySize: number;
+}) =>
+  typeof sizes.transferSize === 'number' &&
+  typeof sizes.encodedBodySize === 'number';
+
 /**
- * Resource Timing of the page: how many resources of each type were loaded
- * and how much they weigh. The document itself is counted as "html".
+ * Passes the document, as the "html" resource, and the resources of the
+ * tracked types to the callback, with their type and sizes. The entries
+ * with invalid timing data are skipped.
  */
-export const getResourceTiming = (): IPerfumeResourceTiming | null => {
-  if (!isPerformanceSupported()) {
-    return null;
-  }
-
-  const resourceTiming: IPerfumeResourceTiming = {
-    html: createStat(),
-    css: createStat(),
-    js: createStat(),
-    img: createStat(),
-    font: createStat(),
-  };
-
+const forEachResource = (
+  visit: (
+    type: IPerfumeResourceTimingType,
+    transferSize: number,
+    encodedBodySize: number,
+  ) => void,
+): void => {
   const navigationEntry = WP.getEntriesByType('navigation')[0];
 
-  if (navigationEntry) {
-    const { transferSize, encodedBodySize } = navigationEntry;
-
-    resourceTiming.html.count += 1;
-    resourceTiming.html.transferSize += transferSize;
-    resourceTiming.html.encodedBodySize += encodedBodySize;
+  if (navigationEntry && hasValidSizes(navigationEntry)) {
+    visit(
+      'html',
+      navigationEntry.transferSize,
+      navigationEntry.encodedBodySize,
+    );
   }
 
   WP.getEntriesByType('resource').forEach((resource) => {
     const invalidResourceData =
-      typeof resource.name !== 'string' ||
-      typeof resource.transferSize !== 'number' ||
-      typeof resource.encodedBodySize !== 'number';
+      typeof resource.name !== 'string' || !hasValidSizes(resource);
 
     if (invalidResourceData) {
       return;
@@ -88,30 +95,61 @@ export const getResourceTiming = (): IPerfumeResourceTiming | null => {
 
     const type = getResourceType(resource.name);
 
-    if (!type) {
-      return;
+    if (type) {
+      visit(type, resource.transferSize, resource.encodedBodySize);
     }
-
-    resourceTiming[type].count += 1;
-    resourceTiming[type].transferSize += resource.transferSize;
-    resourceTiming[type].encodedBodySize += resource.encodedBodySize;
   });
-
-  return resourceTiming;
 };
 
-/**
- * Reports the Resource Timing of the page to the analyticsTracker once the
- * page is loaded
- */
-export const reportResourceTiming = (): void => {
-  whenReady(() => {
-    const resourceTiming = getResourceTiming();
+// Both summaries must describe the same snapshot of the resource buffer.
+export const getResourceStats = () => {
+  if (!isPerformanceSupported()) {
+    return null;
+  }
 
-    if (!resourceTiming) {
+  const resourceTiming = createStats((): IPerfumeResourceTimingStat => ({
+    count: 0,
+    transferSize: 0,
+    encodedBodySize: 0,
+  }));
+  const resourceCacheUsage = createStats<IPerfumeResourceCacheUsageStat>(
+    () => ({
+      count: 0,
+      cachedCount: 0,
+      size: 0,
+      cachedSize: 0,
+    }),
+  );
+
+  forEachResource((type, transferSize, encodedBodySize) => {
+    const timing = resourceTiming[type];
+    timing.count += 1;
+    timing.transferSize += transferSize;
+    timing.encodedBodySize += encodedBodySize;
+
+    // Cross-origin entries without Timing-Allow-Origin hide both sizes.
+    if (transferSize === 0 && encodedBodySize === 0) {
       return;
     }
 
-    logData('resourceTiming', resourceTiming);
+    const usage = resourceCacheUsage[type];
+    usage.count += 1;
+    usage.size += encodedBodySize;
+    if (transferSize === 0) {
+      usage.cachedCount += 1;
+      usage.cachedSize += encodedBodySize;
+    }
+  });
+
+  return { resourceTiming, resourceCacheUsage };
+};
+
+export const reportResourceTiming = (): void => {
+  whenReady(() => {
+    const stats = getResourceStats();
+    if (stats) {
+      logData('resourceTiming', stats.resourceTiming);
+      logData('resourceCacheUsage', stats.resourceCacheUsage);
+    }
   });
 };
