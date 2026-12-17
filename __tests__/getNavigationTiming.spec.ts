@@ -27,6 +27,65 @@ describe('getNavigationTiming', () => {
         totalTime: 4.435000009834766,
         workerTime: 4.435000009834766,
         redirectTime: 0,
+        workerInitTime: 0,
+        connectTime: 0,
+        secureConnectTime: 0,
+      });
+    });
+
+    describe('timings missing in the original perfume.js', () => {
+      const setNavigationEntry = (navigationEntry: Record<string, number>) => {
+        jest
+          .spyOn(WP, 'getEntriesByType')
+          .mockReturnValue([navigationEntry] as any);
+      };
+      const connection = {
+        workerStart: 100,
+        fetchStart: 160,
+        connectStart: 200,
+        secureConnectionStart: 250,
+        connectEnd: 350,
+      };
+
+      it('should return the time the service worker took to start', () => {
+        setNavigationEntry(connection);
+        expect(getNavigationTiming().workerInitTime).toEqual(60);
+      });
+
+      it('when no service worker started the request should return 0', () => {
+        setNavigationEntry({ ...connection, workerStart: 0 });
+        expect(getNavigationTiming().workerInitTime).toEqual(0);
+      });
+
+      it('should return the TCP connection time, TLS handshake included', () => {
+        setNavigationEntry(connection);
+        expect(getNavigationTiming().connectTime).toEqual(150);
+      });
+
+      it('should return the TLS handshake time', () => {
+        setNavigationEntry(connection);
+        expect(getNavigationTiming().secureConnectTime).toEqual(100);
+      });
+
+      it('when the connection is insecure should return 0', () => {
+        setNavigationEntry({ ...connection, secureConnectionStart: 0 });
+        expect(getNavigationTiming().secureConnectTime).toEqual(0);
+      });
+
+      it('should never return a negative timing', () => {
+        setNavigationEntry({
+          ...connection,
+          workerStart: 200,
+          connectStart: 400,
+          secureConnectionStart: 400,
+        });
+        expect(getNavigationTiming()).toEqual(
+          expect.objectContaining({
+            workerInitTime: 0,
+            connectTime: 0,
+            secureConnectTime: 0,
+          }),
+        );
       });
     });
 

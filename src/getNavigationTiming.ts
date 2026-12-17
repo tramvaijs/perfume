@@ -39,5 +39,15 @@ export const getNavigationTiming = (): IPerfumeNavigationTiming => {
     dnsLookupTime: n.domainLookupEnd - n.domainLookupStart,
     // redirects could add latency to requests
     redirectTime: n.redirectEnd - n.redirectStart,
+    // Time the service worker took to start, it delays the document request
+    workerInitTime:
+      n.workerStart > 0 ? Math.max(n.fetchStart - n.workerStart, 0) : 0,
+    // TCP connection time, TLS/SSL handshake included
+    connectTime: Math.max(n.connectEnd - n.connectStart, 0),
+    // TLS/SSL handshake time, 0 for insecure connections
+    secureConnectTime:
+      n.secureConnectionStart > 0
+        ? Math.max(n.connectEnd - n.secureConnectionStart, 0)
+        : 0,
   };
 };

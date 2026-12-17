@@ -7,12 +7,14 @@
  */
 import { config } from './config';
 import { W, WN } from './constants';
+import { reportDocumentTiming } from './documentTiming';
 import { getNavigationTiming } from './getNavigationTiming';
 import { getNetworkInformation } from './getNetworkInformation';
 import { isPerformanceSupported } from './isSupported';
 import { logData, logMetric } from './log';
 import { initPerformanceObserver } from './observe';
 import { didVisibilityChange } from './onVisibilityChange';
+import { reportResourceTiming } from './resourceTiming';
 import { reportStorageEstimate } from './storageEstimate';
 import { IPerfumeOptions } from './types';
 import { getVitalsScore } from './vitalsScore';
@@ -32,6 +34,7 @@ export const initPerfume = (options: IPerfumeOptions = {}) => {
   if (!isPerformanceSupported()) {
     return;
   }
+
   // Checks if use Performance or the EmulatedPerformance instance
   if ('PerformanceObserver' in W) {
     initPerformanceObserver();
@@ -46,6 +49,7 @@ export const initPerfume = (options: IPerfumeOptions = {}) => {
   const navigationTiming = getNavigationTiming();
   // Log Navigation Timing
   logData('navigationTiming', navigationTiming);
+
   if (navigationTiming.redirectTime) {
     logMetric({
       attribution: {},
@@ -54,8 +58,10 @@ export const initPerfume = (options: IPerfumeOptions = {}) => {
       value: navigationTiming.redirectTime,
     });
   }
+
   // Log Network Information
   logData('networkInformation', getNetworkInformation());
+
   // Let's estimate our storage capacity
   if (WN && WN.storage && typeof WN.storage.estimate === 'function') {
     WN.storage
@@ -63,8 +69,18 @@ export const initPerfume = (options: IPerfumeOptions = {}) => {
       .then(reportStorageEstimate)
       .catch(() => {});
   }
+
   // initializing Steps if present
   if (config.steps) {
     setStepsMap();
+  }
+
+  // Timings of the page load, they are known only once the page is loaded
+  if (options.resourceTiming) {
+    reportResourceTiming();
+  }
+
+  if (options.documentTiming) {
+    reportDocumentTiming();
   }
 };
