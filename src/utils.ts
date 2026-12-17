@@ -31,9 +31,11 @@ export const pushTask = (cb: any): void => {
  */
 export const whenReady = (callback: () => void): void => {
   if (document.prerendering) {
-    W.addEventListener('prerenderingchange', callback, true);
+    document.addEventListener('prerenderingchange', () => whenReady(callback), {
+      once: true,
+    });
   } else if (document.readyState !== 'complete') {
-    W.addEventListener('load', callback, true);
+    W.addEventListener('load', callback, { once: true });
   } else {
     callback();
   }

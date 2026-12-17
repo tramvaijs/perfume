@@ -35,10 +35,12 @@ describe('Perfume', () => {
       initPerfume({});
     });
 
-    it('should run with config version B', () => {
-      initPerfume({
-        resourceTiming: true,
-      });
+    it('reports resource totals when resourceTiming is enabled', () => {
+      const report = jest.spyOn(resourceTiming, 'reportResourceTiming');
+      initPerfume({ resourceTiming: true });
+      expect(config.isResourceTiming).toBe(true);
+      expect(report).toHaveBeenCalledTimes(1);
+      report.mockRestore();
     });
 
     it('should run with config version C', () => {

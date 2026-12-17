@@ -7,7 +7,7 @@ import { isPerformanceSupported } from '../src/isSupported';
 import * as log from '../src/log';
 import { rt } from '../src/metrics';
 import {
-  getResourceTiming,
+  getResourceStats,
   initResourceTiming,
   reportResourceTiming,
 } from '../src/resourceTiming';
@@ -30,7 +30,11 @@ describe('resourceTiming', () => {
     font: emptyStat,
   };
   const documentEntry = { transferSize: 1200, encodedBodySize: 900 };
-  const resource = (name: string, transferSize = 100, encodedBodySize = 60) => ({
+  const resource = (
+    name: string,
+    transferSize = 100,
+    encodedBodySize = 60,
+  ) => ({
     name,
     transferSize,
     encodedBodySize,
@@ -41,8 +45,9 @@ describe('resourceTiming', () => {
   }: { navigation?: any[]; resources?: any[] } = {}) => {
     jest
       .spyOn(WP, 'getEntriesByType')
-      .mockImplementation((entryType: string) =>
-        (entryType === 'navigation' ? navigation : resources) as any,
+      .mockImplementation(
+        (entryType: string) =>
+          (entryType === 'navigation' ? navigation : resources) as any,
       );
   };
   const setReadyState = (readyState: DocumentReadyState) => {
@@ -120,13 +125,19 @@ describe('resourceTiming', () => {
     });
   });
 
-  describe('.getResourceTiming()', () => {
+  describe('.getResourceStats()?.resourceTiming', () => {
     it('should count the document as the "html" resource', () => {
       setEntries({ navigation: [documentEntry] });
-      expect(getResourceTiming()).toEqual({
+      expect(getResourceStats()?.resourceTiming).toEqual({
         ...emptyResourceTiming,
         html: { count: 1, transferSize: 1200, encodedBodySize: 900 },
       });
+    });
+
+    it('should skip the document with invalid timing data', () => {
+      // a browser that doesn't report the sizes of the document
+      setEntries({ navigation: [{ transferSize: 1200 }] });
+      expect(getResourceStats()?.resourceTiming).toEqual(emptyResourceTiming);
     });
 
     it('should group the resources by type and sum up their sizes', () => {
@@ -141,7 +152,7 @@ describe('resourceTiming', () => {
           resource('https://example.com/font.woff2', 200, 190),
         ],
       });
-      expect(getResourceTiming()).toEqual({
+      expect(getResourceStats()?.resourceTiming).toEqual({
         html: { count: 1, transferSize: 1200, encodedBodySize: 900 },
         css: { count: 2, transferSize: 400, encodedBodySize: 260 },
         js: { count: 1, transferSize: 1000, encodedBodySize: 400 },
@@ -157,7 +168,7 @@ describe('resourceTiming', () => {
           resource('https://example.com/api/data'),
         ],
       });
-      expect(getResourceTiming()).toEqual(emptyResourceTiming);
+      expect(getResourceStats()?.resourceTiming).toEqual(emptyResourceTiming);
     });
 
     it('should skip the resources with invalid timing data', () => {
@@ -172,14 +183,14 @@ describe('resourceTiming', () => {
           { transferSize: 100, encodedBodySize: 60 },
         ],
       });
-      expect(getResourceTiming()).toEqual(emptyResourceTiming);
+      expect(getResourceStats()?.resourceTiming).toEqual(emptyResourceTiming);
     });
 
     it('should leave the "html" resource empty when the navigation entry is missing', () => {
       setEntries({
         resources: [resource('https://example.com/app.css', 100, 60)],
       });
-      expect(getResourceTiming()).toEqual({
+      expect(getResourceStats()?.resourceTiming).toEqual({
         ...emptyResourceTiming,
         css: { count: 1, transferSize: 100, encodedBodySize: 60 },
       });
@@ -188,7 +199,7 @@ describe('resourceTiming', () => {
     it('should return null when the performance API is not supported', () => {
       setEntries({ navigation: [documentEntry] });
       (isPerformanceSupported as jest.Mock).mockImplementation(() => false);
-      expect(getResourceTiming()).toEqual(null);
+      expect(getResourceStats()).toEqual(null);
     });
   });
 
@@ -199,6 +210,30 @@ describe('resourceTiming', () => {
         resources: [resource('https://example.com/app.css', 100, 60)],
       });
     };
+
+    it('uses one resource snapshot and classifies only the path extension', () => {
+      setEntries({
+        resources: [
+          resource('app.js?v=123', 0, 60),
+          resource('style.CSS?v=2#theme'),
+          resource('icon.svg#logo'),
+          resource('font.woff2?v=1'),
+          resource('api?file=app.js'),
+          resource('file.woff2.map'),
+        ],
+      });
+      reportResourceTiming();
+      expect(jest.mocked(WP.getEntriesByType).mock.calls).toEqual([
+        ['navigation'],
+        ['resource'],
+      ]);
+      expect(logSpy).toHaveBeenCalledTimes(2);
+      const timing = logSpy.mock.calls[0][1];
+      for (const type of ['js', 'css', 'img', 'font']) {
+        expect(timing[type].count).toBe(1);
+      }
+      expect(logSpy.mock.calls[1][1].js.cachedCount).toBe(1);
+    });
 
     it('should report the resource timing once the page is loaded', () => {
       setReadyState('loading');

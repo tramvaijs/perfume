@@ -90,7 +90,24 @@ describe('utils', () => {
       window.dispatchEvent(new Event('load'));
       expect(callback).not.toHaveBeenCalled();
 
+      setDocumentProperty('prerendering', false);
       document.dispatchEvent(new Event('prerenderingchange'));
+      expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for load if activation happens first', () => {
+      setDocumentProperty('prerendering', true);
+      setDocumentProperty('readyState', 'interactive');
+      const callback = jest.fn();
+      whenReady(callback);
+
+      setDocumentProperty('prerendering', false);
+      document.dispatchEvent(new Event('prerenderingchange'));
+      expect(callback).not.toHaveBeenCalled();
+
+      setDocumentProperty('readyState', 'complete');
+      window.dispatchEvent(new Event('load'));
+      window.dispatchEvent(new Event('load'));
       expect(callback).toHaveBeenCalledTimes(1);
     });
   });

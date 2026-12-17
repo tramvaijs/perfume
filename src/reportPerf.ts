@@ -22,6 +22,7 @@ const IMMEDIATE_METRICS = [
   'networkInformation',
   'documentTiming',
   'resourceTiming',
+  'resourceCacheUsage',
 ];
 
 /**
