@@ -19,3 +19,22 @@ export const pushTask = (cb: any): void => {
     cb();
   }
 };
+
+/**
+ * Runs the callback once the page is loaded: right away when it already is,
+ * otherwise after the window "load" event.
+ *
+ * With the Speculation Rules API the "load" event can fire before the page is
+ * actually shown to the user, so a prerendered page is waited to be activated
+ * first
+ * https://github.com/GoogleChrome/web-vitals/blob/01e8b5d444810e2b81afd2b1b0194399185499a7/src/lib/whenActivated.ts#L17
+ */
+export const whenReady = (callback: () => void): void => {
+  if (document.prerendering) {
+    W.addEventListener('prerenderingchange', callback, true);
+  } else if (document.readyState !== 'complete') {
+    W.addEventListener('load', callback, true);
+  } else {
+    callback();
+  }
+};

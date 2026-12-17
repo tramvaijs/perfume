@@ -34,6 +34,7 @@ Perfume is a tiny, web performance monitoring library that reports field data ba
 **Perfume** leverages the latest Performance APIs to collect **field data** that allows us to understand what real-world users are actually experiencing.
 
 - [Navigation Timing](#navigation-timing)
+- [Document Timing](#document-timing)
 - Navigator Interface
 - [Resource Timing](#resource-timing)
 - [Element Timing](#element-timing)
@@ -99,6 +100,10 @@ initPerfume({
       data,
       navigatorInformation,
       rating,
+      // The type of the navigation the metric belongs to: metrics reported by
+      // web-vitals bring the type of their own navigation, every other metric
+      // is stamped with the type of the hard navigation the page was loaded
+      // with
       navigationType,
       // For soft navigations the metric may be reported for the previous
       // route: use navigationURL and navigationId instead of location.href
@@ -118,6 +123,10 @@ initPerfume({
         break;
       case 'storageEstimate':
         myAnalyticsTool.track('storageEstimate', data);
+        break;
+      case 'documentTiming':
+      case 'resourceTiming':
+        myAnalyticsTool.track(metricName, data);
         break;
       case 'TTFB':
         myAnalyticsTool.track('timeToFirstByte', { duration: data });
@@ -189,10 +198,36 @@ Perfume helps expose some of the key metrics you might need.
   <li><b>Download time</b>: Response time only (download)</li>
   <li><b>Time to First Byte</b>: The amount of time it takes after the client sends an HTTP GET request to receive the first byte of the requested resource from the server.
     It is the largest web page load time component taking 40 to 60% of total web page latency.</li>
+  <li><b>Worker init time</b>: Time the service worker took to start, it delays the document request.</li>
+  <li><b>Connect time</b>: TCP connection time, TLS/SSL handshake included.</li>
+  <li><b>Secure connect time</b>: TLS/SSL handshake time, 0 for insecure connections.</li>
 </ul>
 
 ```javascript
 // Perfume.js: navigationTiming { ... timeToFirstByte: 192.65 }
+```
+
+### Document Timing
+
+Timings of the document load, in ms relative to the time origin. They are known only once the page is loaded, so they are reported on the window `load` event, or right away when Perfume is initialized on an already loaded page. A prerendered page is reported once it is activated. Like `navigationTiming` and `networkInformation`, they are not deferred until the browser is idle and are reported whatever the page visibility is: a user leaving the tab before the page is loaded still has to be measured.
+
+Enabled with the `documentTiming` option.
+
+- **domInteractive**: the document is parsed, "defer" scripts are ready to be executed.
+- **domContentLoaded**: the "DOMContentLoaded" event call time, the time when "defer" scripts finished execution.
+- **domContentLoadedDuration**: "defer" scripts execution time.
+- **windowLoad**: the window "load" event call time.
+
+```javascript
+initPerfume({
+  documentTiming: true,
+  analyticsTracker: ({ metricName, data }) => {
+    if (metricName === 'documentTiming') {
+      // { domInteractive: 613.155, domContentLoaded: 613.175, domContentLoadedDuration: 0, windowLoad: 1378.585 }
+      myAnalyticsTool.track(metricName, data);
+    }
+  }
+});
 ```
 
 ### First Paint ([FP](https://medium.com/@zizzamia/first-contentful-paint-with-a-touch-of-perfume-js-cd11dfd2e18f))
@@ -243,9 +278,10 @@ history.listen(() => {
 ### Resource Timing
 
 Resource Timing collects performance metrics for document-dependent resources. Stuff like style sheets, scripts, images, et cetera.
-Perfume helps expose all PerformanceResourceTiming entries and groups data data consumption by Kb used.
 
-`dataConsumption` is reported ten seconds after FCP, independently of TBT and Long Tasks API support. Reporting is skipped if the page was hidden during that time.
+Enabled with the `resourceTiming` option, Perfume watches the resources of the page and reports two things about them.
+
+`dataConsumption` groups the downloaded data by initiator type. It is reported ten seconds after FCP, independently of TBT and Long Tasks API support. Reporting is skipped if the page was hidden during that time.
 
 ```javascript
 initPerfume({
@@ -255,6 +291,20 @@ initPerfume({
   })
 });
 // Perfume.js: dataConsumption { "css": 185.95, "fetch": 0, "img": 377.93, ... , "script": 8344.95 }
+```
+
+`resourceTiming` is reported once the page is loaded, like [Document Timing](#document-timing), and tells how many resources of each type were loaded and how much they weigh. The document itself is counted as `html`, the rest are grouped by their file extension into `css`, `js`, `img` and `font`; resources of other types are not counted. Each type reports its `count`, the `transferSize` transferred over the network and the compressed `encodedBodySize`. Both sizes are 0 for the resources served from cache or cross-origin without the `Timing-Allow-Origin` header.
+
+```javascript
+initPerfume({
+  resourceTiming: true,
+  analyticsTracker: ({ metricName, data }) => {
+    if (metricName === 'resourceTiming') {
+      // { html: { count: 1, transferSize: 1899, encodedBodySize: 1899 }, css: { count: 3, transferSize: 4100, encodedBodySize: 2600 }, ... }
+      myAnalyticsTool.track(metricName, data);
+    }
+  }
+});
 ```
 
 ### Annotate metrics in the DevTools
@@ -434,6 +484,7 @@ Default options provided to Perfume.js constructor.
 const options = {
   resourceTiming: false,
   elementTiming: false,
+  documentTiming: false,
   analyticsTracker: options => {},
   maxMeasureTime: 30000,
   enableNavigtionTracking: true,
