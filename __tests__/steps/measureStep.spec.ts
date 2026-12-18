@@ -129,7 +129,9 @@ describe('measureStep', () => {
         metricName: 'userJourneyStep',
         rating: 'good',
         data: 100,
-        navigationType: undefined,
+        // a step has no navigation type of its own, so it is reported with
+        // the type of the hard navigation ("reload" in the mocked entry)
+        navigationType: 'reload',
         navigatorInformation: {
           deviceMemory: 0,
           hardwareConcurrency: expect.any(Number),

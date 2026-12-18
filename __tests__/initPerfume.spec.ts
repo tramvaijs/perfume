@@ -2,9 +2,11 @@
  * @jest-environment jsdom
  */
 import { C, WN, WP } from '../src/constants';
+import * as documentTiming from '../src/documentTiming';
 import { initPerfume } from '../src/initPerfume';
 import * as observe from '../src/observe';
 import { visibility } from '../src/onVisibilityChange';
+import * as resourceTiming from '../src/resourceTiming';
 import { IThresholdTier } from '../src/types';
 import { config } from '../src/config';
 import { testConfig } from './stepsTestConstants';
@@ -33,10 +35,12 @@ describe('Perfume', () => {
       initPerfume({});
     });
 
-    it('should run with config version B', () => {
-      initPerfume({
-        resourceTiming: true,
-      });
+    it('reports resource totals when resourceTiming is enabled', () => {
+      const report = jest.spyOn(resourceTiming, 'reportResourceTiming');
+      initPerfume({ resourceTiming: true });
+      expect(config.isResourceTiming).toBe(true);
+      expect(report).toHaveBeenCalledTimes(1);
+      report.mockRestore();
     });
 
     it('should run with config version C', () => {
@@ -131,6 +135,38 @@ describe('Perfume', () => {
       );
       initPerfume(testConfig);
       expect(initPerformanceObserverSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not report the page load timings unless asked for', () => {
+      const documentTimingSpy = jest.spyOn(
+        documentTiming,
+        'reportDocumentTiming',
+      );
+      const resourceTimingSpy = jest.spyOn(
+        resourceTiming,
+        'reportResourceTiming',
+      );
+      initPerfume({});
+      expect(documentTimingSpy).not.toHaveBeenCalled();
+      expect(resourceTimingSpy).not.toHaveBeenCalled();
+      documentTimingSpy.mockRestore();
+      resourceTimingSpy.mockRestore();
+    });
+
+    it('should report the page load timings asked for', () => {
+      const documentTimingSpy = jest.spyOn(
+        documentTiming,
+        'reportDocumentTiming',
+      );
+      const resourceTimingSpy = jest.spyOn(
+        resourceTiming,
+        'reportResourceTiming',
+      );
+      initPerfume({ documentTiming: true, resourceTiming: true });
+      expect(documentTimingSpy).toHaveBeenCalledTimes(1);
+      expect(resourceTimingSpy).toHaveBeenCalledTimes(1);
+      documentTimingSpy.mockRestore();
+      resourceTimingSpy.mockRestore();
     });
   });
 });
