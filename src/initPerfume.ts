@@ -23,8 +23,9 @@ import { setStepsMap } from './steps/setStepsMap';
 export const initPerfume = (options: IPerfumeOptions = {}) => {
   // Extend default config with external options
   config.analyticsTracker = options.analyticsTracker;
-  config.isResourceTiming = !!options.resourceTiming;
   config.isElementTiming = !!options.elementTiming;
+  config.documentTiming = !!options.documentTiming;
+  config.resourceTiming = !!options.resourceTiming;
   config.maxTime = options.maxMeasureTime || config.maxTime;
   config.reportOptions = options.reportOptions || config.reportOptions;
   config.steps = options.steps;
@@ -75,12 +76,11 @@ export const initPerfume = (options: IPerfumeOptions = {}) => {
     setStepsMap();
   }
 
-  // Timings of the page load, they are known only once the page is loaded
-  if (options.resourceTiming) {
+  if (config.resourceTiming) {
     reportResourceTiming();
   }
 
-  if (options.documentTiming) {
+  if (config.documentTiming) {
     reportDocumentTiming();
   }
 };

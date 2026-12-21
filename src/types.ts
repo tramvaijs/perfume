@@ -109,8 +109,9 @@ interface WebVitalsReportOptions {
 
 export interface IPerfumeConfig {
   // Metrics
-  isResourceTiming: boolean;
   isElementTiming: boolean;
+  resourceTiming: boolean;
+  documentTiming: boolean;
   // Analytics
   analyticsTracker?: (options: IAnalyticsTrackerOptions) => void;
   // Logging
@@ -274,17 +275,6 @@ export interface IPerfumeNetworkInformation {
   onchange?: () => void;
   rtt?: number;
   saveData?: boolean;
-}
-
-export interface IPerfumeDataConsumption {
-  beacon: number;
-  css: number;
-  fetch: number;
-  img: number;
-  other: number;
-  script: number;
-  total: number;
-  xmlhttprequest: number;
 }
 
 export type IPerfumeData =

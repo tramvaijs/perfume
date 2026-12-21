@@ -1,24 +1,12 @@
 import { WP } from './constants';
 import { logData } from './log';
-import { rt } from './metrics';
 import { isPerformanceSupported } from './isSupported';
 import {
-  IPerformanceEntry,
   IPerfumeResourceCacheUsageStat,
   IPerfumeResourceTimingStat,
   IPerfumeResourceTimingType,
 } from './types';
 import { whenReady } from './utils';
-
-export const initResourceTiming = (performanceEntries: IPerformanceEntry[]) => {
-  performanceEntries.forEach((entry) => {
-    if (entry.decodedBodySize && entry.initiatorType) {
-      const bodySize = entry.decodedBodySize / 1000;
-      rt.value[entry.initiatorType] += bodySize;
-      rt.value.total += bodySize;
-    }
-  });
-};
 
 const getResourceType = (
   name: string,
@@ -135,6 +123,7 @@ export const getResourceStats = () => {
     const usage = resourceCacheUsage[type];
     usage.count += 1;
     usage.size += encodedBodySize;
+    // https://developer.mozilla.org/en-US/docs/Web/API/PerformanceResourceTiming/transferSize#checking_if_a_cache_was_hit
     if (transferSize === 0) {
       usage.cachedCount += 1;
       usage.cachedSize += encodedBodySize;

@@ -38,7 +38,6 @@ describe('Perfume', () => {
     it('reports resource totals when resourceTiming is enabled', () => {
       const report = jest.spyOn(resourceTiming, 'reportResourceTiming');
       initPerfume({ resourceTiming: true });
-      expect(config.isResourceTiming).toBe(true);
       expect(report).toHaveBeenCalledTimes(1);
       report.mockRestore();
     });

@@ -281,19 +281,7 @@ history.listen(() => {
 
 Resource Timing collects performance metrics for document-dependent resources. Stuff like style sheets, scripts, images, et cetera.
 
-Set `resourceTiming: true` to collect `dataConsumption` and report both `resourceTiming` and `resourceCacheUsage` from the same set of resources at page load.
-
-`dataConsumption` groups the downloaded data by initiator type. It is reported ten seconds after FCP, independently of TBT and Long Tasks API support. Reporting is skipped if the page was hidden during that time.
-
-```javascript
-initPerfume({
-  resourceTiming: true,
-  analyticsTracker: ({ metricName, data }) => {
-    myAnalyticsTool.track(metricName, data);
-  }
-});
-// Perfume.js: dataConsumption { "css": 185.95, "fetch": 0, "img": 377.93, ... , "script": 8344.95 }
-```
+Set `resourceTiming: true` to collect and report both `resourceTiming` and `resourceCacheUsage` from the same set of resources at page load.
 
 `resourceTiming` is reported once the page is loaded, like [Document Timing](#document-timing), and tells how many resources of each type were loaded and how much they weigh. The document itself is counted as `html`, the rest are grouped by their file extension (ignoring query strings and fragments) into `css`, `js`, `img` and `font`; resources of other types are not counted. Each type reports its `count`, the `transferSize` transferred over the network and the compressed `encodedBodySize`. `transferSize` is 0 for the resources served from cache; both sizes are 0 for cross-origin resources without the `Timing-Allow-Origin` header.
 

@@ -1,6 +1,4 @@
 import { config } from './config';
-import { rt } from './metrics';
-import { visibility } from './onVisibilityChange';
 import { reportPerf } from './reportPerf';
 import { Metric } from './types';
 import { roundByFour } from './utils';
@@ -32,13 +30,6 @@ export const logMetric = ({
   navigationId,
   navigationURL,
 }: Metric): void => {
-  if (name === 'FCP' && navigationType !== 'soft-navigation') {
-    setTimeout(() => {
-      if (!visibility.didChange) {
-        logData('dataConsumption', rt.value);
-      }
-    }, 10000);
-  }
   const duration2Decimal = roundByFour(value);
   if (duration2Decimal <= config.maxTime && duration2Decimal >= 0) {
     // Sends the metric to an external tracking service

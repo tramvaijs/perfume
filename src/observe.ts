@@ -10,7 +10,6 @@ import { config } from './config';
 import { initElementTiming } from './element-timing';
 import { logMetric } from './log';
 import { po } from './performanceObserver';
-import { initResourceTiming } from './resourceTiming';
 import { initTotalBlockingTime } from './totalBlockingTime';
 
 export const initPerformanceObserver = (): void => {
@@ -27,9 +26,6 @@ export const initPerformanceObserver = (): void => {
   onLCP(logMetric, config.reportOptions.lcp);
   onINP(logMetric, config.reportOptions.inp);
 
-  if (config.isResourceTiming) {
-    po('resource', initResourceTiming);
-  }
   if (config.isElementTiming) {
     po('element', initElementTiming);
   }
