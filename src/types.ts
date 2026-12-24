@@ -75,7 +75,17 @@ export interface IAnalyticsTrackerOptions {
   metricName: string;
   navigatorInformation: INavigatorInfo;
   rating: IVitalsScore;
-  navigationType?: INavigationType;
+  /**
+   * The type of the navigation the metric belongs to
+   *
+   * Metrics reported by web-vitals bring the type of their own navigation,
+   * `soft-navigation` and `back-forward-cache` included. Every other metric is
+   * stamped with the type of the hard navigation the page was loaded with.
+   *
+   * Navigation Timing API (or 'navigate' if the browser doesn't support that
+   * API).
+   */
+  navigationType: INavigationType;
   /**
    * The navigationId of the navigation the metric belongs to,
    * defined for web-vitals reports
@@ -99,8 +109,9 @@ interface WebVitalsReportOptions {
 
 export interface IPerfumeConfig {
   // Metrics
-  isResourceTiming: boolean;
   isElementTiming: boolean;
+  resourceTiming: boolean;
+  documentTiming: boolean;
   // Analytics
   analyticsTracker?: (options: IAnalyticsTrackerOptions) => void;
   // Logging
@@ -115,8 +126,11 @@ export interface IPerfumeConfig {
 
 export interface IPerfumeOptions {
   // Metrics
+  // Report the Resource Timing of the page once it is loaded
   resourceTiming?: boolean;
   elementTiming?: boolean;
+  // Report the timings of the document once it is loaded
+  documentTiming?: boolean;
   // Analytics
   analyticsTracker?: (options: IAnalyticsTrackerOptions) => void;
   // Logging
@@ -195,7 +209,63 @@ export interface IPerfumeNavigationTiming {
   headerSize?: number;
   dnsLookupTime?: number;
   redirectTime?: number;
+  workerInitTime?: number;
+  connectTime?: number;
+  secureConnectTime?: number;
 }
+
+/**
+ * Timings of the document, all relative to the time origin in ms
+ */
+export interface IPerfumeDocumentTiming {
+  // the document is parsed, "defer" scripts are ready to be executed
+  domInteractive: number;
+  // the "DOMContentLoaded" event call time, the time when "defer" scripts
+  // finished execution
+  domContentLoaded: number;
+  // "defer" scripts execution time
+  domContentLoadedDuration: number;
+  // the window "load" event call time
+  windowLoad: number;
+}
+
+export type IPerfumeResourceTimingType = 'html' | 'css' | 'js' | 'img' | 'font';
+
+export interface IPerfumeResourceTimingStat {
+  // number of resources of the type
+  count: number;
+  // size of the resources transferred over the network, 0 for the resources
+  // served from cache or cross-origin without the Timing-Allow-Origin header
+  transferSize: number;
+  // size of the resources as transferred, compressed
+  encodedBodySize: number;
+}
+
+/**
+ * Resource Timing of the page, grouped by the resource type
+ */
+export type IPerfumeResourceTiming = {
+  [type in IPerfumeResourceTimingType]: IPerfumeResourceTimingStat;
+};
+
+export interface IPerfumeResourceCacheUsageStat {
+  // number of the resources with a known size, the cached ones included
+  count: number;
+  // number of the resources served from cache, without a network request
+  cachedCount: number;
+  // size of the resources with a known size, as transferred, compressed
+  size: number;
+  // size of the resources served from cache: that much was not downloaded
+  cachedSize: number;
+}
+
+/**
+ * Cache usage by the resources of the page, grouped by the resource type
+ * like the Resource Timing
+ */
+export type IPerfumeResourceCacheUsage = {
+  [type in IPerfumeResourceTimingType]: IPerfumeResourceCacheUsageStat;
+};
 
 export type EffectiveConnectionType = '2g' | '3g' | '4g' | 'slow-2g' | 'lte';
 
@@ -207,19 +277,13 @@ export interface IPerfumeNetworkInformation {
   saveData?: boolean;
 }
 
-export interface IPerfumeDataConsumption {
-  beacon: number;
-  css: number;
-  fetch: number;
-  img: number;
-  other: number;
-  script: number;
-  total: number;
-  xmlhttprequest: number;
-}
-
 export type IPerfumeData =
-  number | IPerfumeNavigationTiming | IPerfumeNetworkInformation;
+  | number
+  | IPerfumeNavigationTiming
+  | IPerfumeNetworkInformation
+  | IPerfumeDocumentTiming
+  | IPerfumeResourceTiming
+  | IPerfumeResourceCacheUsage;
 
 export type IVitalsScore = WebVitalsMetric['rating'] | null;
 

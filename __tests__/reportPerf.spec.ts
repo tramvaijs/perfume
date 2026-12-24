@@ -3,9 +3,14 @@
  */
 import { config } from '../src/config';
 import { W, WN, WP } from '../src/constants';
+import { getNavigationType } from '../src/getNavigationType';
 import { visibility } from '../src/onVisibilityChange';
 import { reportPerf } from '../src/reportPerf';
 import mock from './_mock';
+
+jest.mock('../src/getNavigationType', () => ({
+  getNavigationType: jest.fn(),
+}));
 
 describe('reportPerf', () => {
   let spy: jest.SpyInstance;
@@ -14,6 +19,8 @@ describe('reportPerf', () => {
     visibility.isHidden = false;
     (WN as any) = mock.navigator();
     (WP as any) = mock.performance();
+    // the type of the hard navigation the page was loaded with
+    jest.mocked(getNavigationType).mockReturnValue('navigate');
   });
 
   describe('reportPerf()', () => {
@@ -43,6 +50,7 @@ describe('reportPerf', () => {
           serviceWorkerStatus: 'unsupported',
         },
         rating: 'good',
+        navigationType: 'navigate',
       });
     });
 
@@ -64,6 +72,7 @@ describe('reportPerf', () => {
           serviceWorkerStatus: 'unsupported',
         },
         rating: 'good',
+        navigationType: 'navigate',
       });
     });
 
@@ -87,6 +96,7 @@ describe('reportPerf', () => {
           serviceWorkerStatus: 'unsupported',
         },
         rating: 'good',
+        navigationType: 'navigate',
       });
     });
 
@@ -199,7 +209,34 @@ describe('reportPerf', () => {
           serviceWorkerStatus: 'unsupported',
         },
         rating: 'good',
+        navigationType: 'navigate',
       });
+    });
+
+    it('should stamp a metric without a navigation type with the one of the hard navigation', () => {
+      jest.mocked(getNavigationType).mockReturnValue('reload');
+      config.analyticsTracker = () => {};
+      spy = jest.spyOn(config, 'analyticsTracker');
+      reportPerf('navigationTiming', { timeToFirstByte: 192 }, null, {});
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metricName: 'navigationTiming',
+          navigationType: 'reload',
+        }),
+      );
+    });
+
+    it('should prefer the navigation type of the metric over the hard navigation one', () => {
+      jest.mocked(getNavigationType).mockReturnValue('reload');
+      config.analyticsTracker = () => {};
+      spy = jest.spyOn(config, 'analyticsTracker');
+      reportPerf('FCP', 1200, 'good', {}, 'soft-navigation', 7, '/product');
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metricName: 'FCP',
+          navigationType: 'soft-navigation',
+        }),
+      );
     });
 
     it('should call analyticsTracker() with customProperties', () => {
@@ -219,10 +256,11 @@ describe('reportPerf', () => {
           serviceWorkerStatus: 'unsupported',
         },
         rating: 'needs-improvement',
+        navigationType: 'navigate',
       });
     });
 
-    it('CLS, INP and LCP should be reported immediately without requestIdleCallback', () => {
+    it('CLS, INP, LCP and the page load metrics should be reported immediately without requestIdleCallback', () => {
       config.analyticsTracker = () => {};
       spy = jest.spyOn(config, 'analyticsTracker');
 
@@ -230,12 +268,21 @@ describe('reportPerf', () => {
       const tasks: Function[] = [];
       (W as any).requestIdleCallback = (cb: Function) => tasks.push(cb);
 
-      const immediatelyReportedMetrics = ['CLS', 'INP', 'LCP'];
+      const immediatelyReportedMetrics = [
+        'CLS',
+        'INP',
+        'LCP',
+        'navigationTiming',
+        'networkInformation',
+        'documentTiming',
+        'resourceTiming',
+        'resourceCacheUsage',
+      ];
       const delayedMetrics = ['TTFB', 'FCP', 'TBT'];
       const defaultData = {
         data: 123,
         attribution: {},
-        navigationType: undefined,
+        navigationType: 'navigate',
         navigatorInformation: {
           deviceMemory: 8,
           hardwareConcurrency: 12,
@@ -270,6 +317,46 @@ describe('reportPerf', () => {
           },
         ]),
       );
+    });
+
+    it('should report the page load metrics right away, even while the page is hidden', () => {
+      // The user may leave the tab before the page is loaded: what is known
+      // about the page load must neither be dropped nor wait for the browser
+      // to be idle
+      visibility.isHidden = true;
+      config.analyticsTracker = () => {};
+      spy = jest.spyOn(config, 'analyticsTracker');
+
+      // emulate requestIdleCallback delay
+      const tasks: Function[] = [];
+      (W as any).requestIdleCallback = (cb: Function) => tasks.push(cb);
+
+      const pageLoadMetrics = [
+        'navigationTiming',
+        'networkInformation',
+        'documentTiming',
+        'resourceTiming',
+        'resourceCacheUsage',
+      ];
+
+      pageLoadMetrics.forEach((metricName) => {
+        reportPerf(metricName, {}, null, {});
+      });
+
+      expect(spy.mock.calls.map(([options]) => options.metricName)).toEqual(
+        pageLoadMetrics,
+      );
+      expect(spy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          metricName: 'resourceCacheUsage',
+          navigationType: 'navigate',
+        }),
+      );
+      // nothing is left waiting for requestIdleCallback
+      expect(tasks).toEqual([]);
+
+      // restore the default synchronous pushTask fallback
+      delete (W as any).requestIdleCallback;
     });
   });
 });
