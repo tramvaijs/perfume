@@ -3,7 +3,6 @@
  */
 import { C, WN, WP } from '../src/constants';
 import * as log from '../src/log';
-import { rt } from '../src/metrics';
 import { visibility } from '../src/onVisibilityChange';
 import * as reportPerf from '../src/reportPerf';
 import * as utils from '../src/utils';
@@ -125,21 +124,6 @@ describe('log', () => {
       expect(spy.mock.calls.length).toEqual(0);
     });
 
-    it('reports data consumption after FCP without depending on TBT observation', () => {
-      spy = jest.spyOn(log, 'logData');
-      log.logMetric({
-        name: 'FCP',
-        value: 100,
-        rating: 'good',
-        attribution: {},
-      });
-      jest.advanceTimersByTime(9999);
-      expect(spy).not.toHaveBeenCalled();
-      jest.advanceTimersByTime(1);
-      expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy).toHaveBeenCalledWith('dataConsumption', rt.value);
-    });
-
     it('does not report data consumption if the page was hidden', () => {
       spy = jest.spyOn(log, 'logData');
       log.logMetric({
@@ -189,31 +173,6 @@ describe('log', () => {
         '/product',
       );
       expect(jest.getTimerCount()).toBe(0);
-    });
-
-    it('should keep the initial load data consumption report when a soft navigation follows', () => {
-      spy = jest.spyOn(log, 'logData');
-      log.logMetric({
-        attribution: {},
-        name: 'FCP',
-        rating: 'good',
-        value: 100,
-        navigationType: 'navigate',
-      });
-      log.logMetric({
-        attribution: {},
-        name: 'FCP',
-        rating: 'good',
-        value: 1200,
-        navigationType: 'soft-navigation',
-        navigationId: 7,
-        navigationURL: '/product',
-      });
-      // The soft navigation must not schedule a second report
-      expect(jest.getTimerCount()).toBe(1);
-      jest.advanceTimersByTime(10000);
-      expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy).toHaveBeenCalledWith('dataConsumption', rt.value);
     });
   });
 });

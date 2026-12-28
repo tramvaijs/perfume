@@ -2,8 +2,9 @@ import { IPerfumeConfig } from './types';
 
 export const config: IPerfumeConfig = {
   // Metrics
-  isResourceTiming: false,
   isElementTiming: false,
+  documentTiming: false,
+  resourceTiming: false,
   // Logging
   maxTime: 30000,
   // web-vitals report options

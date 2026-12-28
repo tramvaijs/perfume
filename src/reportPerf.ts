@@ -1,15 +1,29 @@
 import { config } from './config';
 import { getNavigatorInfo } from './getNavigatorInfo';
+import { getNavigationType } from './getNavigationType';
 import { visibility } from './onVisibilityChange';
 import { IVitalsScore, INavigationType } from './types';
 import { pushTask } from './utils';
 
 /**
- * Metrics that web-vitals finalizes when the page becomes hidden or
- * closed. They have to be sent to the tracker synchronously: a task
- * deferred via requestIdleCallback may never run on a hidden page.
+ * Metrics that are reported regardless of the page visibility, synchronously:
+ * a task deferred via requestIdleCallback may never run on a hidden page.
+ *
+ * web-vitals finalizes CLS, INP and LCP when the page becomes hidden or
+ * closed, so they may be the last value this page ever reports. What is
+ * measured on the page load is known for sure and must not be lost when the
+ * user leaves the tab early.
  */
-const IMMEDIATE_METRICS = ['CLS', 'INP', 'LCP'];
+const IMMEDIATE_METRICS = [
+  'CLS',
+  'INP',
+  'LCP',
+  'navigationTiming',
+  'networkInformation',
+  'documentTiming',
+  'resourceTiming',
+  'resourceCacheUsage',
+];
 
 /**
  * Sends the User timing measure to analyticsTracker
@@ -28,7 +42,7 @@ export const reportPerf = (
       return;
     }
     // Doesn't send timing when page is hidden, except for the metrics
-    // that web-vitals finalizes at that moment
+    // reported regardless of the page visibility
     if (visibility.isHidden && !IMMEDIATE_METRICS.includes(measureName)) {
       return;
     }
@@ -39,14 +53,17 @@ export const reportPerf = (
       data,
       navigatorInformation: getNavigatorInfo(),
       rating,
-      navigationType,
+      // metrics without the type of their own navigation, like the ones
+      // measured on the page load, belong to the hard navigation the page
+      // was loaded with
+      navigationType: navigationType ?? getNavigationType(),
       navigationId,
       navigationURL,
     });
   };
 
-  // Send metrics finalized on page hide or close immediately,
-  // because they may be the last value this page ever reports
+  // Metrics that can't wait for the browser to be idle are sent right away,
+  // the rest is deferred to not compete with the page for the main thread
   if (IMMEDIATE_METRICS.includes(measureName)) {
     reportTask();
   } else {
