@@ -249,12 +249,8 @@ export type IPerfumeResourceTiming = {
 };
 
 export interface IPerfumeResourceCacheUsageStat {
-  // number of the resources with a known size, the cached ones included
-  count: number;
   // number of the resources served from cache, without a network request
   cachedCount: number;
-  // size of the resources with a known size, as transferred, compressed
-  size: number;
   // size of the resources served from cache: that much was not downloaded
   cachedSize: number;
 }

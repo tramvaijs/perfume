@@ -297,14 +297,14 @@ initPerfume({
 });
 ```
 
-`resourceCacheUsage` is reported together with `resourceTiming` and tells how much the resources of the page rely on the cache. A resource is served from cache when nothing was transferred over the network to get it, for example from the browser cache; a resource revalidated with the server is not, as it still takes a network request. Like `resourceTiming`, each type reports its `count` and compressed `size`, for the resources with a known size only, and the `cachedCount` and `cachedSize` of the ones served from cache: `cachedCount / count` and `cachedSize / size` are the shares the cache served, by number and by weight. Resources with an unknown size, like cross-origin ones without the `Timing-Allow-Origin` header, are left out, as a cached one can't be told from a downloaded one.
+`resourceCacheUsage` is reported together with `resourceTiming` and tells how much the resources of the page rely on the cache. A resource is served from cache when nothing was transferred over the network to get it, for example from the browser cache; a resource revalidated with the server is not, as it still takes a network request. Each type reports the `cachedCount` and the compressed `cachedSize` of the resources served from cache; next to the `count` and `encodedBodySize` of the same type in `resourceTiming`, they tell the share the cache served, by number and by weight. Resources with an unknown size, like cross-origin ones without the `Timing-Allow-Origin` header, are left out, as a cached one can't be told from a downloaded one.
 
 ```javascript
 initPerfume({
   resourceTiming: true,
   analyticsTracker: ({ metricName, data }) => {
     if (metricName === 'resourceCacheUsage') {
-      // { html: { count: 1, cachedCount: 0, size: 1899, cachedSize: 0 }, css: { count: 3, cachedCount: 2, size: 2600, cachedSize: 2000 }, ... }
+      // { html: { cachedCount: 0, cachedSize: 0 }, css: { cachedCount: 2, cachedSize: 2000 }, ... }
       myAnalyticsTool.track(metricName, data);
     }
   }

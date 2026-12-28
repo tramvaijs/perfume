@@ -102,9 +102,7 @@ export const getResourceStats = () => {
   }));
   const resourceCacheUsage = createStats<IPerfumeResourceCacheUsageStat>(
     () => ({
-      count: 0,
       cachedCount: 0,
-      size: 0,
       cachedSize: 0,
     }),
   );
@@ -115,16 +113,11 @@ export const getResourceStats = () => {
     timing.transferSize += transferSize;
     timing.encodedBodySize += encodedBodySize;
 
-    // Cross-origin entries without Timing-Allow-Origin hide both sizes.
-    if (transferSize === 0 && encodedBodySize === 0) {
-      return;
-    }
-
-    const usage = resourceCacheUsage[type];
-    usage.count += 1;
-    usage.size += encodedBodySize;
+    // Cross-origin entries without Timing-Allow-Origin hide both sizes:
+    // nothing transferred is a cache hit only when the size is known
     // https://developer.mozilla.org/en-US/docs/Web/API/PerformanceResourceTiming/transferSize#checking_if_a_cache_was_hit
-    if (transferSize === 0) {
+    if (transferSize === 0 && encodedBodySize !== 0) {
+      const usage = resourceCacheUsage[type];
       usage.cachedCount += 1;
       usage.cachedSize += encodedBodySize;
     }
